@@ -2,10 +2,15 @@ package com.pontificia.elp.controllers;
 
 import com.pontificia.elp.dto.ApiResponse;
 import com.pontificia.elp.dto.PeriodoRequest;
+import com.pontificia.elp.entities.Boleta;
+import com.pontificia.elp.entities.Horario;
 import com.pontificia.elp.entities.Periodo;
+import com.pontificia.elp.repositories.BoletaRepository;
+import com.pontificia.elp.repositories.HorarioRepository;
 import com.pontificia.elp.repositories.PeriodoRepository;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -19,6 +24,12 @@ public class PeriodoController {
 
     @Autowired
     private PeriodoRepository periodoRepository;
+    
+    @Autowired
+    private HorarioRepository horarioRepository;
+    
+    @Autowired
+    private BoletaRepository boletaRepository;
 
     @PostMapping
     public ResponseEntity<ApiResponse<Periodo>> crearPeriodo(@Valid @RequestBody PeriodoRequest request) {
@@ -141,22 +152,33 @@ public class PeriodoController {
                         .body(ApiResponse.error("Período no encontrado"));
             }
 
-            // Verificar si tiene horarios o boletas asignadas
-            Periodo periodo = periodoOpt.get();
-            if ((periodo.getHorarios() != null && !periodo.getHorarios().isEmpty()) ||
-                (periodo.getBoletas() != null && !periodo.getBoletas().isEmpty())) {
+            // Verificar si tiene horarios asignados usando consulta directa
+            List<Horario> horarios = horarioRepository.findByPeriodoId(id);
+            if (!horarios.isEmpty()) {
                 return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                        .body(ApiResponse.error("No se puede eliminar el período porque tiene horarios o boletas asignadas"));
+                        .body(ApiResponse.error("No se puede eliminar el período porque tiene " + horarios.size() + " horario(s) asignado(s). Por favor, elimine primero los horarios asociados."));
+            }
+
+            // Verificar si tiene boletas asignadas usando consulta directa
+            List<Boleta> boletas = boletaRepository.findByPeriodoId(id);
+            if (!boletas.isEmpty()) {
+                return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                        .body(ApiResponse.error("No se puede eliminar el período porque tiene " + boletas.size() + " boleta(s) de pago asociada(s). Por favor, elimine primero las boletas asociadas."));
             }
 
             periodoRepository.deleteById(id);
             return ResponseEntity.ok(ApiResponse.success("Período eliminado exitosamente", null));
+        } catch (DataIntegrityViolationException e) {
+            // Capturar errores de integridad referencial de la base de datos
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body(ApiResponse.error("No se puede eliminar el período porque está siendo utilizado por otros registros del sistema (horarios o boletas de pago)."));
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body(ApiResponse.error("Error al eliminar el período: " + e.getMessage()));
         }
     }
 }
+
 
 
 

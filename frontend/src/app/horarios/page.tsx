@@ -10,6 +10,10 @@ interface Horario {
   docenteNombre: string;
   cursoNombre: string;
   nombreAula: string;
+  periodoId?: number;
+  periodoNombre?: string;
+  cicloId?: number;
+  cicloNombre?: string;
   diaSemana: string;
   horaInicio: string;
   horaFin: string;
@@ -26,6 +30,7 @@ interface Catalogo {
 export default function HorariosPage() {
   const router = useRouter();
   const [horarios, setHorarios] = useState<Horario[]>([]);
+  const [horariosFiltrados, setHorariosFiltrados] = useState<Horario[]>([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [editingHorario, setEditingHorario] = useState<Horario | null>(null);
@@ -38,6 +43,17 @@ export default function HorariosPage() {
     horaInicio: '',
     horaFin: '',
     seccion: '',
+  });
+
+  // Estados para filtros y búsqueda
+  const [filtros, setFiltros] = useState({
+    busqueda: '',
+    periodoId: '',
+    cicloNombre: '',
+    estado: '',
+    diaSemana: '',
+    cursoId: '',
+    aulaId: '',
   });
 
   const [catalogos, setCatalogos] = useState({
@@ -58,9 +74,12 @@ export default function HorariosPage() {
 
   const cargarDatos = async () => {
     try {
+      setLoading(true);
       // Cargar horarios
       const horariosRes = await api.get('/horarios');
-      setHorarios(horariosRes.data.data || []);
+      const horariosData = horariosRes.data.data || [];
+      setHorarios(horariosData);
+      setHorariosFiltrados(horariosData);
 
       // Cargar catálogos
       const [periodosRes, docentesRes, cursosRes, aulasRes] = await Promise.all([
@@ -71,27 +90,138 @@ export default function HorariosPage() {
       ]);
 
       // Mapear los datos correctamente según las entidades del backend
+      const docentesData = docentesRes.data.data || docentesRes.data || [];
+      
+      // Validar y limpiar datos de docentes
+      const docentesLimpios = docentesData
+        .filter((d: any) => {
+          // Solo docentes válidos con ID
+          if (!d || !d.idDocente) {
+            console.warn('Docente inválido encontrado:', d);
+            return false;
+          }
+          // Mostrar todos los docentes, no filtrar por estado
+          return true;
+        })
+        .map((d: any) => {
+          // Validar que tenga usuario
+          if (!d.usuario) {
+            console.warn('Docente sin usuario:', d.idDocente, d.codigoDocente);
+          }
+          return d;
+        });
+      
+      console.log('Docentes procesados:', docentesLimpios.length, 'de', docentesData.length);
+      console.log('Detalle de docentes:', docentesLimpios.map((d: any) => ({
+        id: d.idDocente,
+        codigo: d.codigoDocente,
+        tieneUsuario: !!d.usuario,
+        nombreUsuario: d.usuario ? `${d.usuario.nombres} ${d.usuario.apellidoPaterno}` : 'N/A',
+        estado: d.estado
+      })));
+      
       setCatalogos({
         periodos: (periodosRes.data.data || []).map((p: any) => ({
           id: p.idPeriodo,
           nombre: p.nombre || p.nombrePeriodo, // Periodo usa 'nombre' no 'nombrePeriodo'
         })),
-        docentes: docentesRes.data.data || [],
+        docentes: docentesLimpios,
         cursos: cursosRes.data.data || [], // Ya tiene la estructura correcta
         aulas: aulasRes.data.data || [], // Ya tiene la estructura correcta
       });
       
       console.log('Catálogos cargados:', {
         periodos: periodosRes.data.data?.length || 0,
-        docentes: docentesRes.data.data?.length || 0,
+        docentes: docentesLimpios.length,
         cursos: cursosRes.data.data?.length || 0,
         aulas: aulasRes.data.data?.length || 0,
       });
-    } catch (error) {
+      
+      console.log('Docentes cargados (detalle):', docentesLimpios);
+      console.log('Docentes con usuario:', docentesLimpios.filter((d: any) => d.usuario).length);
+      console.log('Docentes sin usuario:', docentesLimpios.filter((d: any) => !d.usuario).length);
+    } catch (error: any) {
       console.error('Error al cargar datos:', error);
+      const errorMessage = error.response?.data?.message || 
+                          error.response?.data?.error || 
+                          'Error al cargar los datos';
+      alert(errorMessage);
     } finally {
       setLoading(false);
     }
+  };
+
+  // Función para aplicar filtros
+  const aplicarFiltros = () => {
+    let resultado = [...horarios];
+
+    // Búsqueda por texto (docente o curso)
+    if (filtros.busqueda.trim()) {
+      const busquedaLower = filtros.busqueda.toLowerCase();
+      resultado = resultado.filter(h => 
+        h.docenteNombre.toLowerCase().includes(busquedaLower) ||
+        h.cursoNombre.toLowerCase().includes(busquedaLower)
+      );
+    }
+
+    // Filtro por período
+    if (filtros.periodoId) {
+      resultado = resultado.filter(h => h.periodoNombre === filtros.periodoId);
+    }
+
+    // Filtro por ciclo
+    if (filtros.cicloNombre) {
+      resultado = resultado.filter(h => 
+        (h.cicloNombre || 'N/A') === filtros.cicloNombre
+      );
+    }
+
+    // Filtro por estado
+    if (filtros.estado) {
+      resultado = resultado.filter(h => h.estado === filtros.estado);
+    }
+
+    // Filtro por día de la semana
+    if (filtros.diaSemana) {
+      resultado = resultado.filter(h => h.diaSemana === filtros.diaSemana);
+    }
+
+    // Filtro por curso
+    if (filtros.cursoId) {
+      resultado = resultado.filter(h => {
+        const curso = catalogos.cursos.find((c: any) => c.idCurso === parseInt(filtros.cursoId));
+        return curso && h.cursoNombre === curso.nombreCurso;
+      });
+    }
+
+    // Filtro por aula
+    if (filtros.aulaId) {
+      resultado = resultado.filter(h => {
+        const aula = catalogos.aulas.find((a: any) => a.idAula === parseInt(filtros.aulaId));
+        return aula && h.nombreAula === aula.nombreAula;
+      });
+    }
+
+    setHorariosFiltrados(resultado);
+  };
+
+  // Efecto para aplicar filtros cuando cambian
+  useEffect(() => {
+    aplicarFiltros();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filtros, horarios.length, catalogos.cursos.length, catalogos.aulas.length]);
+
+  // Función para limpiar filtros
+  const limpiarFiltros = () => {
+    setFiltros({
+      busqueda: '',
+      periodoId: '',
+      cicloNombre: '',
+      estado: '',
+      diaSemana: '',
+      cursoId: '',
+      aulaId: '',
+    });
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -122,33 +252,40 @@ export default function HorariosPage() {
     }
   };
 
-  const handleEdit = (horario: Horario) => {
-    // Necesitamos obtener los IDs del horario para editarlo
-    // Por ahora, cargamos el horario completo desde el backend
-    api.get(`/horarios/${horario.idHorario}`)
-      .then(response => {
-        const horarioCompleto = response.data.data;
-        setEditingHorario(horario);
-        setFormData({
-          docenteId: horarioCompleto.docenteId?.toString() || '',
-          cursoId: horarioCompleto.cursoId?.toString() || '',
-          aulaId: horarioCompleto.aulaId?.toString() || '',
-          periodoId: horarioCompleto.periodoId?.toString() || '',
-          diaSemana: horario.diaSemana || '',
-          horaInicio: horario.horaInicio || '',
-          horaFin: horario.horaFin || '',
-          seccion: (horario as any).seccion || '',
-        });
-        setShowModal(true);
-      })
-      .catch(error => {
-        console.error('Error al cargar horario:', error);
-        alert('Error al cargar los datos del horario');
+  const handleEdit = async (horario: Horario) => {
+    try {
+      // Cargar el horario completo desde el backend para obtener todos los IDs
+      const response = await api.get(`/horarios/${horario.idHorario}`);
+      const horarioCompleto = response.data.data;
+      
+      if (!horarioCompleto) {
+        alert('No se pudo cargar la información del horario');
+        return;
+      }
+      
+      setEditingHorario(horario);
+      setFormData({
+        docenteId: horarioCompleto.docenteId?.toString() || '',
+        cursoId: horarioCompleto.cursoId?.toString() || '',
+        aulaId: horarioCompleto.aulaId?.toString() || '',
+        periodoId: horarioCompleto.periodoId?.toString() || '',
+        diaSemana: horarioCompleto.diaSemana || horario.diaSemana || '',
+        horaInicio: horarioCompleto.horaInicio || horario.horaInicio || '',
+        horaFin: horarioCompleto.horaFin || horario.horaFin || '',
+        seccion: horarioCompleto.seccion || (horario as any).seccion || '',
       });
+      setShowModal(true);
+    } catch (error: any) {
+      console.error('Error al cargar horario:', error);
+      const errorMessage = error.response?.data?.message || 
+                          error.response?.data?.error || 
+                          'Error al cargar los datos del horario';
+      alert(errorMessage);
+    }
   };
 
   const handleDelete = async (id: number) => {
-    if (!confirm('¿Estás seguro de que deseas eliminar este horario?')) {
+    if (!confirm('¿Estás seguro de que deseas eliminar este horario? Esta acción no se puede deshacer.')) {
       return;
     }
     try {
@@ -156,7 +293,10 @@ export default function HorariosPage() {
       alert('✓ Horario eliminado exitosamente');
       cargarDatos();
     } catch (error: any) {
-      alert(error.response?.data?.message || 'Error al eliminar horario');
+      const errorMessage = error.response?.data?.message || 
+                          error.response?.data?.error || 
+                          'Error al eliminar el horario';
+      alert(errorMessage);
     }
   };
 
@@ -221,7 +361,7 @@ export default function HorariosPage() {
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-blue-100 text-sm font-medium mb-1">Total Horarios</p>
-                    <p className="text-3xl font-bold">{horarios.length}</p>
+                    <p className="text-3xl font-bold">{horariosFiltrados.length}</p>
                   </div>
                   <div className="bg-white bg-opacity-20 p-3 rounded-lg">
                     <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -235,7 +375,7 @@ export default function HorariosPage() {
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-green-100 text-sm font-medium mb-1">Horarios Activos</p>
-                    <p className="text-3xl font-bold">{horarios.filter(h => h.estado === 'Activo').length}</p>
+                    <p className="text-3xl font-bold">{horariosFiltrados.filter(h => h.estado === 'Activo').length}</p>
                   </div>
                   <div className="bg-white bg-opacity-20 p-3 rounded-lg">
                     <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -249,7 +389,7 @@ export default function HorariosPage() {
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-purple-100 text-sm font-medium mb-1">Docentes con Horario</p>
-                    <p className="text-3xl font-bold">{new Set(horarios.map(h => h.docenteNombre)).size}</p>
+                    <p className="text-3xl font-bold">{new Set(horariosFiltrados.map(h => h.docenteNombre)).size}</p>
                   </div>
                   <div className="bg-white bg-opacity-20 p-3 rounded-lg">
                     <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -261,9 +401,152 @@ export default function HorariosPage() {
             </div>
           </div>
 
+          {/* Filtros y Búsqueda */}
+          <div className="bg-white rounded-xl shadow-lg p-6 mb-6">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-lg font-semibold text-gray-900 flex items-center">
+                <svg className="w-5 h-5 mr-2 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" />
+                </svg>
+                Filtros y Búsqueda
+              </h3>
+              <button
+                onClick={limpiarFiltros}
+                className="text-sm text-gray-600 hover:text-gray-900 flex items-center"
+              >
+                <svg className="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                </svg>
+                Limpiar Filtros
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+              {/* Búsqueda por texto */}
+              <div className="lg:col-span-2">
+                <label className="block text-sm font-medium text-gray-700 mb-2">Buscar (Docente o Curso)</label>
+                <div className="relative">
+                  <input
+                    type="text"
+                    value={filtros.busqueda}
+                    onChange={(e) => setFiltros({ ...filtros, busqueda: e.target.value })}
+                    placeholder="Buscar por nombre de docente o curso..."
+                    className="block w-full px-4 py-2 pl-10 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  />
+                  <svg className="w-5 h-5 absolute left-3 top-2.5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                  </svg>
+                </div>
+              </div>
+
+              {/* Filtro por Período */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Período</label>
+                <select
+                  value={filtros.periodoId}
+                  onChange={(e) => setFiltros({ ...filtros, periodoId: e.target.value })}
+                  className="block w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                >
+                  <option value="">Todos los períodos</option>
+                  {catalogos.periodos.map((p: any) => (
+                    <option key={p.id} value={p.nombre}>{p.nombre}</option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Filtro por Estado */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Estado</label>
+                <select
+                  value={filtros.estado}
+                  onChange={(e) => setFiltros({ ...filtros, estado: e.target.value })}
+                  className="block w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                >
+                  <option value="">Todos los estados</option>
+                  <option value="Activo">Activo</option>
+                  <option value="Cancelado">Cancelado</option>
+                  <option value="Finalizado">Finalizado</option>
+                </select>
+              </div>
+
+              {/* Filtro por Día */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Día de la Semana</label>
+                <select
+                  value={filtros.diaSemana}
+                  onChange={(e) => setFiltros({ ...filtros, diaSemana: e.target.value })}
+                  className="block w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                >
+                  <option value="">Todos los días</option>
+                  <option value="Lunes">Lunes</option>
+                  <option value="Martes">Martes</option>
+                  <option value="Miércoles">Miércoles</option>
+                  <option value="Jueves">Jueves</option>
+                  <option value="Viernes">Viernes</option>
+                  <option value="Sábado">Sábado</option>
+                </select>
+              </div>
+
+              {/* Filtro por Ciclo */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Ciclo</label>
+                <select
+                  value={filtros.cicloNombre}
+                  onChange={(e) => setFiltros({ ...filtros, cicloNombre: e.target.value })}
+                  className="block w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                >
+                  <option value="">Todos los ciclos</option>
+                  {Array.from(new Set(horarios.map(h => h.cicloNombre || 'N/A')))
+                    .filter(c => c !== 'N/A')
+                    .map(ciclo => (
+                      <option key={ciclo} value={ciclo}>{ciclo}</option>
+                    ))}
+                  {horarios.some(h => !h.cicloNombre || h.cicloNombre === 'N/A') && (
+                    <option value="N/A">Sin ciclo</option>
+                  )}
+                </select>
+              </div>
+
+              {/* Filtro por Curso */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Curso</label>
+                <select
+                  value={filtros.cursoId}
+                  onChange={(e) => setFiltros({ ...filtros, cursoId: e.target.value })}
+                  className="block w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                >
+                  <option value="">Todos los cursos</option>
+                  {catalogos.cursos.map((c: any) => (
+                    <option key={c.idCurso} value={c.idCurso}>{c.nombreCurso}</option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Filtro por Aula */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Aula</label>
+                <select
+                  value={filtros.aulaId}
+                  onChange={(e) => setFiltros({ ...filtros, aulaId: e.target.value })}
+                  className="block w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                >
+                  <option value="">Todas las aulas</option>
+                  {catalogos.aulas.map((a: any) => (
+                    <option key={a.idAula} value={a.idAula}>{a.nombreAula}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            {/* Contador de resultados */}
+            <div className="mt-4 text-sm text-gray-600">
+              Mostrando <span className="font-semibold">{horariosFiltrados.length}</span> de <span className="font-semibold">{horarios.length}</span> horarios
+            </div>
+          </div>
+
           {/* Tabla de Horarios */}
           <div className="bg-white rounded-xl shadow-lg overflow-hidden">
-            {horarios.length === 0 ? (
+            {horariosFiltrados.length === 0 ? (
               <div className="text-center py-16 px-4">
                 <div className="mx-auto w-24 h-24 bg-gray-100 rounded-full flex items-center justify-center mb-4">
                   <svg className="w-12 h-12 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -291,6 +574,12 @@ export default function HorariosPage() {
                         Curso
                       </th>
                       <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">
+                        Período
+                      </th>
+                      <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">
+                        Ciclo
+                      </th>
+                      <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">
                         Aula
                       </th>
                       <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">
@@ -311,7 +600,7 @@ export default function HorariosPage() {
                     </tr>
                   </thead>
                   <tbody className="bg-white divide-y divide-gray-200">
-                    {horarios.map((horario, index) => (
+                    {horariosFiltrados.map((horario, index) => (
                       <tr 
                         key={horario.idHorario}
                         className={`hover:bg-blue-50 transition-colors duration-150 ${index % 2 === 0 ? 'bg-white' : 'bg-gray-50'}`}
@@ -321,6 +610,16 @@ export default function HorariosPage() {
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap">
                           <div className="text-sm text-gray-900">{horario.cursoNombre}</div>
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          <div className="text-sm text-gray-900 font-medium">
+                            {horario.periodoNombre || 'N/A'}
+                          </div>
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          <div className="text-sm text-gray-600">
+                            {horario.cicloNombre || 'N/A'}
+                          </div>
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap">
                           <div className="text-sm text-gray-900">{horario.nombreAula}</div>
@@ -431,17 +730,36 @@ export default function HorariosPage() {
                     className="block w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500 transition-all"
                   >
                     <option value="">Seleccionar docente...</option>
-                    {catalogos.docentes.map((d: any) => {
-                      const nombreCompleto = d.usuario 
-                        ? `${d.usuario.nombres} ${d.usuario.apellidoPaterno} ${d.usuario.apellidoMaterno || ''}`.trim()
-                        : d.codigoDocente;
-                      return (
-                        <option key={d.idDocente} value={d.idDocente}>
-                          {nombreCompleto} ({d.codigoDocente})
-                        </option>
-                      );
-                    })}
+                    {catalogos.docentes.length === 0 ? (
+                      <option disabled>No hay docentes disponibles</option>
+                    ) : (
+                      catalogos.docentes.map((d: any) => {
+                          let nombreCompleto = '';
+                          if (d.usuario) {
+                            nombreCompleto = `${d.usuario.nombres || ''} ${d.usuario.apellidoPaterno || ''} ${d.usuario.apellidoMaterno || ''}`.trim();
+                          }
+                          if (!nombreCompleto) {
+                            nombreCompleto = d.codigoDocente || `Docente ${d.idDocente}`;
+                          }
+                          const estadoTexto = d.estado && d.estado !== 'Activo' ? ` [${d.estado}]` : '';
+                          return (
+                            <option key={d.idDocente} value={d.idDocente}>
+                              {nombreCompleto} ({d.codigoDocente || 'N/A'}){estadoTexto}
+                            </option>
+                          );
+                        })
+                    )}
                   </select>
+                  {catalogos.docentes.length > 0 && (
+                    <p className="mt-1 text-xs text-gray-500">
+                      {catalogos.docentes.length} docente(s) disponible(s)
+                      {catalogos.docentes.filter((d: any) => d.estado === 'Activo').length > 0 && (
+                        <span className="ml-2 text-green-600">
+                          ({catalogos.docentes.filter((d: any) => d.estado === 'Activo').length} activos)
+                        </span>
+                      )}
+                    </p>
+                  )}
                 </div>
 
                 <div>

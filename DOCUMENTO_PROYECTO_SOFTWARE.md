@@ -1403,3 +1403,5 @@ Docente          Frontend          Backend          Base de Datos
 *Proyecto desarrollado del 29 de septiembre al 8 de diciembre de 2025*
 
 
+
+

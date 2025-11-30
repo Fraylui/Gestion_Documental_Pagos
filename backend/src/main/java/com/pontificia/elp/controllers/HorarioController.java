@@ -7,6 +7,7 @@ import com.pontificia.elp.dto.HorarioResponse;
 import com.pontificia.elp.services.HorarioService;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -66,11 +67,14 @@ public class HorarioController {
     @GetMapping("/{id}")
     public ResponseEntity<ApiResponse<HorarioResponse>> obtenerHorarioPorId(@PathVariable Integer id) {
         try {
-            // Implementar método en servicio si es necesario
-            return ResponseEntity.ok(ApiResponse.success(null));
-        } catch (Exception e) {
+            HorarioResponse response = horarioService.obtenerHorarioPorId(id);
+            return ResponseEntity.ok(ApiResponse.success(response));
+        } catch (RuntimeException e) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                    .body(ApiResponse.error("Horario no encontrado"));
+                    .body(ApiResponse.error(e.getMessage()));
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(ApiResponse.error("Error al obtener el horario"));
         }
     }
 
@@ -95,12 +99,17 @@ public class HorarioController {
         try {
             horarioService.eliminarHorario(id);
             return ResponseEntity.ok(ApiResponse.success("Horario eliminado exitosamente", null));
+        } catch (DataIntegrityViolationException e) {
+            // Capturar errores de integridad referencial de la base de datos (debe ir antes de RuntimeException)
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body(ApiResponse.error("No se puede eliminar el horario porque está siendo utilizado por otros registros del sistema (asistencias)."));
         } catch (RuntimeException e) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+            // Capturar errores de validación (horario no encontrado, tiene asistencias, etc.)
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                     .body(ApiResponse.error(e.getMessage()));
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(ApiResponse.error("Error al eliminar el horario"));
+                    .body(ApiResponse.error("Error al eliminar el horario: " + e.getMessage()));
         }
     }
 

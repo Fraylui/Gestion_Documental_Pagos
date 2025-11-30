@@ -124,8 +124,18 @@ export default function PeriodosPage() {
     try {
       await api.delete(`/periodos/${id}`);
       cargarPeriodos();
+      // Mostrar mensaje de éxito
+      setError('');
     } catch (err: any) {
-      alert(err.response?.data?.message || 'Error al eliminar el período');
+      const errorMessage = err.response?.data?.message || 
+                          err.response?.data?.error || 
+                          'Error al eliminar el período';
+      
+      // Mostrar error de forma más amigable
+      setError(errorMessage);
+      
+      // También mostrar alerta para asegurar que el usuario vea el mensaje
+      alert(errorMessage);
     }
   };
 

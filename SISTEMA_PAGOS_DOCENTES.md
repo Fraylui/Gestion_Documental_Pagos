@@ -361,3 +361,5 @@ POST /api/pagos/boletas/{id}/enviar-rrhh
 *Última actualización: Noviembre 2025*
 
 
+
+

@@ -4,8 +4,6 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-import java.time.LocalTime;
-
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
@@ -21,6 +19,8 @@ public class HorarioResponse {
     private String nombreAula;
     private Integer periodoId;
     private String periodoNombre;
+    private Integer cicloId;
+    private String cicloNombre;
     private String diaSemana;
     private String horaInicio;
     private String horaFin;

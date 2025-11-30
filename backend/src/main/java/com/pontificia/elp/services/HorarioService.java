@@ -32,6 +32,9 @@ public class HorarioService {
     private PeriodoRepository periodoRepository;
 
     @Autowired
+    private AsistenciaRepository asistenciaRepository;
+
+    @Autowired
     private com.pontificia.elp.services.NotificacionService notificacionService;
 
     @Transactional
@@ -120,6 +123,12 @@ public class HorarioService {
         return horarios.stream()
             .map(this::convertirAResponse)
             .collect(Collectors.toList());
+    }
+
+    public HorarioResponse obtenerHorarioPorId(Integer id) {
+        Horario horario = horarioRepository.findById(id)
+            .orElseThrow(() -> new RuntimeException("Horario no encontrado"));
+        return convertirAResponse(horario);
     }
 
     public List<com.pontificia.elp.dto.ConflictoHorarioResponse> detectarConflictos() {
@@ -251,8 +260,14 @@ public class HorarioService {
         Horario horario = horarioRepository.findById(id)
             .orElseThrow(() -> new RuntimeException("Horario no encontrado"));
         
-        horario.setEstado(Horario.EstadoHorario.Cancelado);
-        horarioRepository.save(horario);
+        // Verificar si tiene asistencias asociadas usando consulta directa
+        List<Asistencia> asistencias = asistenciaRepository.findByHorarioId(id);
+        if (!asistencias.isEmpty()) {
+            throw new RuntimeException("No se puede eliminar el horario porque tiene " + asistencias.size() + " asistencia(s) registrada(s). Por favor, elimine primero las asistencias asociadas.");
+        }
+        
+        // Si no tiene asistencias, eliminar físicamente el horario
+        horarioRepository.deleteById(id);
     }
 
     private void validarConflictos(Integer docenteId, Integer aulaId, 
@@ -313,6 +328,16 @@ public class HorarioService {
         response.setNombreAula(horario.getAula().getNombreAula());
         response.setPeriodoId(horario.getPeriodo().getIdPeriodo());
         response.setPeriodoNombre(horario.getPeriodo().getNombre());
+        
+        // Obtener información del ciclo desde el curso
+        if (horario.getCurso() != null && horario.getCurso().getCiclo() != null) {
+            response.setCicloId(horario.getCurso().getCiclo().getIdCiclo());
+            response.setCicloNombre(horario.getCurso().getCiclo().getNombre());
+        } else {
+            response.setCicloId(null);
+            response.setCicloNombre("N/A");
+        }
+        
         response.setDiaSemana(horario.getDiaSemana().name());
         response.setHoraInicio(horario.getHoraInicio().toString());
         response.setHoraFin(horario.getHoraFin().toString());

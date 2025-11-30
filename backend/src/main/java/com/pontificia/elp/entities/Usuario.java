@@ -1,13 +1,12 @@
 package com.pontificia.elp.entities;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
-import java.util.HashSet;
-import java.util.Set;
 
 @Entity
 @Table(name = "usuarios")
@@ -43,6 +42,7 @@ public class Usuario {
     private String direccion;
     
     @Column(name = "password", nullable = false)
+    @JsonIgnore
     private String password;
     
     @Column(name = "estado", length = 20)

@@ -63,8 +63,38 @@ public class CatalogoController {
 
     @GetMapping("/docentes")
     public ResponseEntity<ApiResponse<List<Docente>>> obtenerDocentes() {
-        List<Docente> docentes = docenteRepository.findAll();
-        return ResponseEntity.ok(ApiResponse.success(docentes));
+        try {
+            List<Docente> docentes = docenteRepository.findAll();
+            
+            // Log para debugging
+            System.out.println("==========================================");
+            System.out.println("CATÁLOGO DE DOCENTES - DEBUG");
+            System.out.println("Total docentes encontrados en BD: " + docentes.size());
+            System.out.println("==========================================");
+            
+            docentes.forEach(docente -> {
+                System.out.println("Docente ID: " + docente.getIdDocente() + 
+                                 ", Código: " + docente.getCodigoDocente() + 
+                                 ", Estado: " + docente.getEstado() +
+                                 ", Tipo Contrato: " + docente.getTipoContrato() +
+                                 ", Usuario ID: " + (docente.getUsuario() != null ? docente.getUsuario().getIdUsuario() : "NULL") +
+                                 ", Usuario Email: " + (docente.getUsuario() != null ? 
+                                     docente.getUsuario().getEmail() : "NULL") +
+                                 ", Usuario Nombre: " + (docente.getUsuario() != null ? 
+                                     docente.getUsuario().getNombres() + " " + docente.getUsuario().getApellidoPaterno() : "NULL"));
+            });
+            
+            System.out.println("==========================================");
+            
+            // Retornar todos los docentes
+            // Nota: Todos los docentes DEBEN tener un usuario asociado (nullable = false en la entidad)
+            return ResponseEntity.ok(ApiResponse.success(docentes));
+        } catch (Exception e) {
+            System.err.println("ERROR al obtener docentes: " + e.getMessage());
+            e.printStackTrace();
+            return ResponseEntity.status(org.springframework.http.HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(ApiResponse.error("Error al obtener los docentes: " + e.getMessage()));
+        }
     }
     
     @GetMapping("/ciclos")

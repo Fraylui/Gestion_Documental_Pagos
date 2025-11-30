@@ -16,3 +16,5 @@ public interface AulaRepository extends JpaRepository<Aula, Integer> {
 
 
 
+
+

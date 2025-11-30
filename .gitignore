@@ -73,6 +73,16 @@ build/
 *.tmp
 *.temp
 
+# Uploads (archivos subidos por usuarios)
+backend/uploads/
+frontend/public/uploads/
+
+# Documentos PDF generados
+*.pdf
+!docs/**/*.pdf
+
+
+
 
 
 

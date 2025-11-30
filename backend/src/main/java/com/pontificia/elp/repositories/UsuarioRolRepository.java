@@ -19,5 +19,8 @@ public interface UsuarioRolRepository extends JpaRepository<UsuarioRol, Integer>
     
     @Query("SELECT ur FROM UsuarioRol ur WHERE ur.usuario.idUsuario = :usuarioId AND ur.rol.idRol = :rolId")
     Optional<UsuarioRol> findByUsuarioIdAndRolId(@Param("usuarioId") Integer usuarioId, @Param("rolId") Integer rolId);
+    
+    @Query("SELECT ur FROM UsuarioRol ur WHERE ur.rol.idRol = :rolId")
+    List<UsuarioRol> findByRolId(@Param("rolId") Integer rolId);
 }
 

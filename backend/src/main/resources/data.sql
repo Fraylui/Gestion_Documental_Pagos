@@ -89,12 +89,80 @@ WHERE u.email = 'admin@pontificia.edu' AND r.nombre_rol = 'Administración Gener
 AND NOT EXISTS (SELECT 1 FROM usuarios_roles ur WHERE ur.usuario_id = u.id_usuario AND ur.rol_id = r.id_rol);
 
 -- ============================================
--- CREAR DOCENTE PARA ANA TORRES
+-- CREAR DOCENTES
 -- ============================================
-INSERT INTO docentes (usuario_id, codigo_docente, tarifa_hora, banco, cuenta_bancaria, tipo_contrato, estado)
-SELECT u.id_usuario, 'DOC001', 50.00, 'Banco de la Nación', '1234567890', 'TiempoCompleto', 'Activo'
+-- Docente 1: Ana Torres
+INSERT INTO docentes (usuario_id, codigo_docente, tarifa_hora, banco, cuenta_bancaria, tipo_contrato, estado, fecha_ingreso)
+SELECT u.id_usuario, 'DOC001', 50.00, 'Banco de la Nación', '1234567890', 'TiempoCompleto', 'Activo', '2024-01-15'
 FROM usuarios u
 WHERE u.email = 'ana.torres@pontificia.edu'
+AND NOT EXISTS (SELECT 1 FROM docentes d WHERE d.usuario_id = u.id_usuario);
+
+-- Crear usuarios adicionales para más docentes
+INSERT INTO usuarios (dni, nombres, apellido_paterno, apellido_materno, email, telefono, direccion, password, estado) 
+SELECT '87654321', 'Roberto', 'Mendoza', 'Vargas', 'roberto.mendoza@pontificia.edu', '987654326', 'Av. Principal 128', '$2a$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'Activo'
+WHERE NOT EXISTS (SELECT 1 FROM usuarios WHERE email = 'roberto.mendoza@pontificia.edu');
+
+INSERT INTO usuarios (dni, nombres, apellido_paterno, apellido_materno, email, telefono, direccion, password, estado) 
+SELECT '76543210', 'Carmen', 'Silva', 'Rojas', 'carmen.silva@pontificia.edu', '987654327', 'Av. Principal 129', '$2a$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'Activo'
+WHERE NOT EXISTS (SELECT 1 FROM usuarios WHERE email = 'carmen.silva@pontificia.edu');
+
+INSERT INTO usuarios (dni, nombres, apellido_paterno, apellido_materno, email, telefono, direccion, password, estado) 
+SELECT '65432109', 'Pedro', 'Castro', 'Morales', 'pedro.castro@pontificia.edu', '987654328', 'Av. Principal 130', '$2a$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'Activo'
+WHERE NOT EXISTS (SELECT 1 FROM usuarios WHERE email = 'pedro.castro@pontificia.edu');
+
+INSERT INTO usuarios (dni, nombres, apellido_paterno, apellido_materno, email, telefono, direccion, password, estado) 
+SELECT '54321098', 'Laura', 'Jiménez', 'Flores', 'laura.jimenez@pontificia.edu', '987654329', 'Av. Principal 131', '$2a$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'Activo'
+WHERE NOT EXISTS (SELECT 1 FROM usuarios WHERE email = 'laura.jimenez@pontificia.edu');
+
+-- Asignar rol de Docente a los nuevos usuarios
+INSERT INTO usuarios_roles (usuario_id, rol_id)
+SELECT u.id_usuario, r.id_rol
+FROM usuarios u, roles r
+WHERE u.email = 'roberto.mendoza@pontificia.edu' AND r.nombre_rol = 'Docente'
+AND NOT EXISTS (SELECT 1 FROM usuarios_roles ur WHERE ur.usuario_id = u.id_usuario AND ur.rol_id = r.id_rol);
+
+INSERT INTO usuarios_roles (usuario_id, rol_id)
+SELECT u.id_usuario, r.id_rol
+FROM usuarios u, roles r
+WHERE u.email = 'carmen.silva@pontificia.edu' AND r.nombre_rol = 'Docente'
+AND NOT EXISTS (SELECT 1 FROM usuarios_roles ur WHERE ur.usuario_id = u.id_usuario AND ur.rol_id = r.id_rol);
+
+INSERT INTO usuarios_roles (usuario_id, rol_id)
+SELECT u.id_usuario, r.id_rol
+FROM usuarios u, roles r
+WHERE u.email = 'pedro.castro@pontificia.edu' AND r.nombre_rol = 'Docente'
+AND NOT EXISTS (SELECT 1 FROM usuarios_roles ur WHERE ur.usuario_id = u.id_usuario AND ur.rol_id = r.id_rol);
+
+INSERT INTO usuarios_roles (usuario_id, rol_id)
+SELECT u.id_usuario, r.id_rol
+FROM usuarios u, roles r
+WHERE u.email = 'laura.jimenez@pontificia.edu' AND r.nombre_rol = 'Docente'
+AND NOT EXISTS (SELECT 1 FROM usuarios_roles ur WHERE ur.usuario_id = u.id_usuario AND ur.rol_id = r.id_rol);
+
+-- Crear docentes para los nuevos usuarios
+INSERT INTO docentes (usuario_id, codigo_docente, tarifa_hora, banco, cuenta_bancaria, tipo_contrato, estado, fecha_ingreso)
+SELECT u.id_usuario, 'DOC002', 45.00, 'BCP', '2345678901', 'TiempoCompleto', 'Activo', '2024-02-01'
+FROM usuarios u
+WHERE u.email = 'roberto.mendoza@pontificia.edu'
+AND NOT EXISTS (SELECT 1 FROM docentes d WHERE d.usuario_id = u.id_usuario);
+
+INSERT INTO docentes (usuario_id, codigo_docente, tarifa_hora, banco, cuenta_bancaria, tipo_contrato, estado, fecha_ingreso)
+SELECT u.id_usuario, 'DOC003', 40.00, 'Interbank', '3456789012', 'TiempoParcial', 'Activo', '2024-02-15'
+FROM usuarios u
+WHERE u.email = 'carmen.silva@pontificia.edu'
+AND NOT EXISTS (SELECT 1 FROM docentes d WHERE d.usuario_id = u.id_usuario);
+
+INSERT INTO docentes (usuario_id, codigo_docente, tarifa_hora, banco, cuenta_bancaria, tipo_contrato, estado, fecha_ingreso)
+SELECT u.id_usuario, 'DOC004', 55.00, 'Scotiabank', '4567890123', 'TiempoCompleto', 'Activo', '2024-03-01'
+FROM usuarios u
+WHERE u.email = 'pedro.castro@pontificia.edu'
+AND NOT EXISTS (SELECT 1 FROM docentes d WHERE d.usuario_id = u.id_usuario);
+
+INSERT INTO docentes (usuario_id, codigo_docente, tarifa_hora, banco, cuenta_bancaria, tipo_contrato, estado, fecha_ingreso)
+SELECT u.id_usuario, 'DOC005', 42.00, 'BBVA', '5678901234', 'TiempoParcial', 'Licencia', '2023-12-01'
+FROM usuarios u
+WHERE u.email = 'laura.jimenez@pontificia.edu'
 AND NOT EXISTS (SELECT 1 FROM docentes d WHERE d.usuario_id = u.id_usuario);
 
 -- ============================================
